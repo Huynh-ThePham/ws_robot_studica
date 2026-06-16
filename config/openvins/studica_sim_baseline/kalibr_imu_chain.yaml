@@ -1,0 +1,49 @@
+%YAML:1.0
+# Studica NavX2-Micro IMU in simulation (200 Hz) -- CANONICAL baseline noise.
+#
+# White noise (noise_density) is derived exactly from the Gazebo per-sample
+# stddev:  N = sigma / sqrt(Hz)
+#   gyro  sigma 0.0005 rad/s  -> 0.0005 / sqrt(200) = 3.536e-5
+#   accel sigma 0.005  m/s^2  -> 0.005  / sqrt(200) = 3.536e-4
+#
+# Random walk: the Gazebo IMU here models a CONSTANT bias (bias_stddev, sampled
+# once; there is no <dynamic_bias_*> Ornstein-Uhlenbeck process), so the true
+# bias random-walk is ~0. We use small EuRoC-class values so the filter can
+# estimate that small constant offset without over-distrusting the bias.
+# (The studica_sim variant set these to bias_stddev*sqrt(Hz), i.e. accel 0.141
+# -- ~50x a real MEMS IMU -- which is not physical for a constant bias.) Raise
+# them if you later add a <dynamic_bias_stddev> process to the URDF.
+imu0:
+  T_i_b:
+    - [1.0, 0.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0, 0.0]
+    - [0.0, 0.0, 1.0, 0.0]
+    - [0.0, 0.0, 0.0, 1.0]
+  accelerometer_noise_density: 0.0003536
+  accelerometer_random_walk: 0.001
+  gyroscope_noise_density: 0.00003536
+  gyroscope_random_walk: 0.00001
+  rostopic: /imu
+  time_offset: 0.0
+  update_rate: 200.0
+  model: "kalibr"
+  Tw:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  R_IMUtoGYRO:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  Ta:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  R_IMUtoACC:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  Tg:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]

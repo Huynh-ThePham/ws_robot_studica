@@ -1,0 +1,41 @@
+%YAML:1.0
+# Studica NavX2-Micro IMU in simulation (200 Hz).
+# White noise: N = sigma / sqrt(Hz) from Gazebo per-sample stddev
+#   gyro 0.0005 rad/s, accel 0.005 m/s^2.
+# Random walk: N_rw = bias_stddev * sqrt(Hz) from Gazebo bias random walk
+#   gyro bias_stddev 0.0001 rad/s, accel bias_stddev 0.01 m/s^2.
+
+imu0:
+  T_i_b:
+    - [1.0, 0.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0, 0.0]
+    - [0.0, 0.0, 1.0, 0.0]
+    - [0.0, 0.0, 0.0, 1.0]
+  accelerometer_noise_density: 0.0003536
+  accelerometer_random_walk: 0.141421
+  gyroscope_noise_density: 0.00003536
+  gyroscope_random_walk: 0.0014142
+  rostopic: /imu
+  time_offset: 0.0
+  update_rate: 200.0
+  model: "kalibr"
+  Tw:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  R_IMUtoGYRO:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  Ta:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  R_IMUtoACC:
+    - [1.0, 0.0, 0.0]
+    - [0.0, 1.0, 0.0]
+    - [0.0, 0.0, 1.0]
+  Tg:
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]
+    - [0.0, 0.0, 0.0]

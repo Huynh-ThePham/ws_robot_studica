@@ -1,0 +1,16 @@
+# OpenVINS (visual-inertial odometry) source checkout.
+#
+# The recommended path is scripts/setup_openvins.sh (clones + builds the three
+# packages this workspace needs). This manifest is provided for vcstool users:
+#
+#   vcs import . < openvins.repos
+#   colcon build --base-paths src/open_vins \
+#     --packages-select ov_core ov_init ov_msckf
+#
+# Pinned to a known-good revision for reproducibility (override in
+# setup_openvins.sh via OPENVINS_VERSION).
+repositories:
+  src/open_vins:
+    type: git
+    url: https://github.com/rpng/open_vins.git
+    version: "6948812"
