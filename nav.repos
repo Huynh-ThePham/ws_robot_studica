@@ -1,0 +1,24 @@
+# Optional: build the autonomy stack (Nav2 + RTAB-Map) FROM SOURCE instead of
+# the apt binaries. The recommended path is the binaries (see
+# scripts/install_nav_deps.sh); use this only if you need to patch these stacks.
+#
+#   vcs import src < nav.repos
+#   # RTAB-Map source conflicts with the binaries -- remove them first:
+#   sudo apt remove ros-humble-rtabmap-ros ros-humble-rtabmap* -y
+#   rosdep install --from-paths src --ignore-src -r -y
+#   colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+#
+# Pinned to the ROS 2 Humble lines of each upstream project.
+repositories:
+  src/navigation2:
+    type: git
+    url: https://github.com/ros-navigation/navigation2.git
+    version: humble
+  src/rtabmap:
+    type: git
+    url: https://github.com/introlab/rtabmap.git
+    version: master
+  src/rtabmap_ros:
+    type: git
+    url: https://github.com/introlab/rtabmap_ros.git
+    version: ros2
