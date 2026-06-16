@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this software in academic work, please cite it as below."
+title: "Studica Mobile Robot: a reproducible ROS 2 simulation platform for visual-inertial SLAM and autonomous navigation"
+abstract: >-
+  A ROS 2 (Humble) + Ignition Gazebo simulation platform for a 4WD skid-steer
+  mobile robot, providing a calibrated multi-sensor model (stereo cameras, 2D
+  LiDAR, depth camera, IMU, wheel encoders) and a complete, reproducible
+  autonomy stack: OpenVINS visual-inertial odometry, RTAB-Map global SLAM with
+  appearance-based loop closure, and Nav2 (MPPI controller) with dual-sensor
+  obstacle avoidance. Includes a standard OpenVINS evaluation harness
+  (ATE/RPE via ov_eval and evo) intended as a baseline for VIO/SLAM research.
+type: software
+version: 2.0.0
+license: BSD-3-Clause
+repository-code: "https://github.com/Huynh-ThePham/ws_robot_studica"
+# TODO: verify the name split below and add affiliation / ORCID before release.
+authors:
+  - family-names: Huynh
+    given-names: The Pham
+    alias: Huynh-ThePham
+    # affiliation: ""
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+keywords:
+  - ROS 2
+  - Ignition Gazebo
+  - visual-inertial odometry
+  - OpenVINS
+  - SLAM
+  - RTAB-Map
+  - Nav2
+  - mobile robot
+  - autonomous navigation
