@@ -1,0 +1,195 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="mobile_robot_properties.xacro"/>
+  <xacro:include filename="materials.xacro"/>
+
+  <!-- Driven wheel link macro: detailed visual, simplified cylindrical collision -->
+  <xacro:macro name="wheel" params="name mesh_file">
+    <link name="${name}">
+      <inertial>
+        <origin xyz="-9.5E-07 -2.0E-06 -0.012" rpy="0 0 0"/>
+        <mass value="0.145354"/>
+        <inertia ixx="3.765E-05" ixy="0" ixz="0" iyy="3.765E-05" iyz="0" izz="7.351E-05"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="${mesh_prefix}/${mesh_file}"/>
+        </geometry>
+        <material name="wheel_white"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <cylinder radius="${wheel_radius}" length="${wheel_width}"/>
+        </geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+
+  <!-- Fixed sensor / accessory link macro -->
+  <xacro:macro name="sensor_link" params="name mesh_file mass ixx iyy izz material_name">
+    <link name="${name}">
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="${mass}"/>
+        <inertia ixx="${ixx}" ixy="0" ixz="0" iyy="${iyy}" iyz="0" izz="${izz}"/>
+      </inertial>
+      <visual>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <mesh filename="${mesh_prefix}/${mesh_file}"/>
+        </geometry>
+        <material name="${material_name}"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry>
+          <box size="${sensor_collision_size}"/>
+        </geometry>
+      </collision>
+    </link>
+  </xacro:macro>
+
+  <!-- ======================== ROOT ======================== -->
+  <link name="base_footprint"/>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ======================== BASE ======================== -->
+  <link name="base_link">
+    <inertial>
+      <origin xyz="-0.0271 0.0005 0.0880" rpy="0 0 0"/>
+      <mass value="10.119"/>
+      <inertia ixx="0.01614" ixy="0" ixz="0" iyy="0.02194" iyz="0" izz="0.03480"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <mesh filename="${mesh_prefix}/base_link.STL"/>
+      </geometry>
+      <material name="body_gray"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${base_collision_z}" rpy="0 0 0"/>
+      <geometry>
+        <box size="${base_collision_size}"/>
+      </geometry>
+    </collision>
+  </link>
+
+  <!-- ======================== SENSORS ======================== -->
+  <xacro:sensor_link name="imu_link" mesh_file="imu_Link.STL"
+    mass="0.0387" ixx="8.2E-06" iyy="9.8E-06" izz="1.6E-05" material_name="dark_gray"/>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0.1305 0.0001 0.3380" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:sensor_link name="lidar_link" mesh_file="Lidar_Link.STL"
+    mass="0.00712" ixx="1.86E-06" iyy="1.18E-06" izz="3.0E-06" material_name="sensor_blue"/>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0.2295 -0.0064 0.1076" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:sensor_link name="depth_camera_link" mesh_file="deptcam_Link.STL"
+    mass="0.0317" ixx="1.9E-05" iyy="2.0E-06" izz="1.8E-05" material_name="sensor_blue"/>
+
+  <joint name="depth_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="depth_camera_link"/>
+    <origin xyz="0.2009 -0.0001 0.2700" rpy="0 0 0"/>
+  </joint>
+
+  <link name="depth_camera_optical_frame"/>
+  <joint name="depth_camera_optical_joint" type="fixed">
+    <parent link="depth_camera_link"/>
+    <child link="depth_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <xacro:sensor_link name="camera_left_link" mesh_file="cam_1_Link.STL"
+    mass="0.00227" ixx="1.3E-07" iyy="7.5E-08" izz="9.7E-08" material_name="sensor_blue"/>
+
+  <joint name="camera_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_left_link"/>
+    <origin xyz="0.1995 -0.0999 0.2690" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_left_optical_frame"/>
+  <joint name="camera_left_optical_joint" type="fixed">
+    <parent link="camera_left_link"/>
+    <child link="camera_left_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <xacro:sensor_link name="camera_right_link" mesh_file="cam_2_Link.STL"
+    mass="0.00227" ixx="1.3E-07" iyy="7.5E-08" izz="9.7E-08" material_name="sensor_blue"/>
+
+  <joint name="camera_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_right_link"/>
+    <origin xyz="0.1995 0.1001 0.2690" rpy="0 0 0"/>
+  </joint>
+
+  <link name="camera_right_optical_frame"/>
+  <joint name="camera_right_optical_joint" type="fixed">
+    <parent link="camera_right_link"/>
+    <child link="camera_right_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5708 0 -1.5708"/>
+  </joint>
+
+  <xacro:sensor_link name="decxin_left_link" mesh_file="Decxin_1_Link.STL"
+    mass="0.00549" ixx="5.8E-07" iyy="3.3E-07" izz="3.4E-07" material_name="light_gray"/>
+
+  <joint name="decxin_left_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="decxin_left_link"/>
+    <origin xyz="0.2117 -0.0999 0.3191" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:sensor_link name="decxin_right_link" mesh_file="Decxin_2_Link.STL"
+    mass="0.00549" ixx="5.8E-07" iyy="3.3E-07" izz="3.4E-07" material_name="light_gray"/>
+
+  <joint name="decxin_right_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="decxin_right_link"/>
+    <origin xyz="0.2117 0.1001 0.3189" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ======================== WHEELS (continuous) ======================== -->
+  <xacro:wheel name="wheel_front_left" mesh_file="bx_trai_truoc_Link.STL"/>
+  <xacro:wheel name="wheel_front_right" mesh_file="bx_phai_truoc_Link.STL"/>
+  <xacro:wheel name="wheel_rear_left" mesh_file="bx_trai_sau_Link.STL"/>
+  <xacro:wheel name="wheel_rear_right" mesh_file="bx_phai_sau_Link.STL"/>
+
+  <xacro:macro name="wheel_joint" params="name parent child xyz">
+    <joint name="${name}" type="continuous">
+      <parent link="${parent}"/>
+      <child link="${child}"/>
+      <origin xyz="${xyz}" rpy="-1.5708 0 0"/>
+      <axis xyz="0 0 1"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel_joint name="wheel_front_left_joint" parent="base_link" child="wheel_front_left"
+    xyz="0.1750 0.2150 -0.0002"/>
+  <xacro:wheel_joint name="wheel_front_right_joint" parent="base_link" child="wheel_front_right"
+    xyz="0.1738 -0.2151 0.0002"/>
+  <xacro:wheel_joint name="wheel_rear_left_joint" parent="base_link" child="wheel_rear_left"
+    xyz="-0.1711 0.2150 -0.0002"/>
+  <xacro:wheel_joint name="wheel_rear_right_joint" parent="base_link" child="wheel_rear_right"
+    xyz="-0.1712 -0.2151 0.0005"/>
+
+</robot>

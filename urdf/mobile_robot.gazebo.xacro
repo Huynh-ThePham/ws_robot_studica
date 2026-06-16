@@ -1,0 +1,250 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="mobile_robot_properties.xacro"/>
+
+  <!-- ======================== BASE ======================== -->
+  <gazebo reference="base_link">
+    <material>Gazebo/Grey</material>
+    <mu1>0.5</mu1>
+    <mu2>0.5</mu2>
+  </gazebo>
+
+  <!-- 4WD skid-steer tyre friction. The robot steers by spinning the left and
+       right wheel pairs at different speeds, so during a turn the wheels MUST
+       skid laterally against the floor — that is exactly how skid-steer works.
+       Friction is therefore isotropic (mu1 = mu2), like a real rubber tyre on
+       concrete: high enough to grip and keep the body from sliding sideways,
+       while the velocity-controlled joints still force the wheels through the
+       skid. These are ordinary driven wheels, so there is NO <fdir1>/roller
+       (mecanum) model — that anisotropic roller friction is what made the body
+       slide sideways when a forward + turn command was sent. -->
+  <xacro:macro name="wheel_gazebo" params="link">
+    <gazebo reference="${link}">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+      <kp>1000000.0</kp>
+      <kd>100.0</kd>
+      <minDepth>0.001</minDepth>
+      <maxVel>1.0</maxVel>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:wheel_gazebo link="wheel_front_left"/>
+  <xacro:wheel_gazebo link="wheel_front_right"/>
+  <xacro:wheel_gazebo link="wheel_rear_left"/>
+  <xacro:wheel_gazebo link="wheel_rear_right"/>
+
+  <!-- ======================== SENSORS ======================== -->
+  <!-- IMU modeled on the Studica NavX2-Micro (ST LSM6DSM gyro/accel +
+       LIS2MDL magnetometer): gyro +/-2000 deg/s, accel +/-16 g, accel noise
+       ~60 ug/sqrt(Hz), user-configurable 4-200 Hz output (200 Hz here). -->
+  <gazebo reference="imu_link">
+    <sensor name="imu_sensor" type="imu">
+      <always_on>true</always_on>
+      <update_rate>200</update_rate>
+      <topic>imu</topic>
+      <ignition_frame_id>imu_link</ignition_frame_id>
+      <imu>
+        <angular_velocity>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.0005</stddev><bias_mean>0.0</bias_mean><bias_stddev>0.0001</bias_stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.0005</stddev><bias_mean>0.0</bias_mean><bias_stddev>0.0001</bias_stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.0005</stddev><bias_mean>0.0</bias_mean><bias_stddev>0.0001</bias_stddev></noise></z>
+        </angular_velocity>
+        <linear_acceleration>
+          <x><noise type="gaussian"><mean>0.0</mean><stddev>0.005</stddev><bias_mean>0.0</bias_mean><bias_stddev>0.01</bias_stddev></noise></x>
+          <y><noise type="gaussian"><mean>0.0</mean><stddev>0.005</stddev><bias_mean>0.0</bias_mean><bias_stddev>0.01</bias_stddev></noise></y>
+          <z><noise type="gaussian"><mean>0.0</mean><stddev>0.005</stddev><bias_mean>0.0</bias_mean><bias_stddev>0.01</bias_stddev></noise></z>
+        </linear_acceleration>
+      </imu>
+    </sensor>
+  </gazebo>
+
+  <!-- Studica 360 Degree LiDAR (MFR 70500): 0.12-8 m range, ~3.5% relative
+       error, 10 Hz. The physical unit scans a full 360 deg, but it is mounted
+       low on the chassis, so the simulated field of view is clipped to the
+       front 180 deg (centered on +X) to avoid self-hits on the body behind
+       the sensor. Widen min/max_angle to +/-3.14159 for a full 360 deg sweep. -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>scan</topic>
+      <ignition_frame_id>lidar_link</ignition_frame_id>
+      <update_rate>10</update_rate>
+      <ray>
+        <scan>
+          <horizontal>
+            <samples>360</samples>
+            <resolution>1</resolution>
+            <min_angle>-1.5708</min_angle>
+            <max_angle>1.5708</max_angle>
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>8.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0.0</mean>
+          <stddev>0.015</stddev>
+        </noise>
+      </ray>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+    </sensor>
+  </gazebo>
+
+  <!-- Orbbec Gemini E depth camera: active-stereo IR, 0.2-2.5 m usable range,
+       depth FOV ~79 deg H x 62 deg V (640x480 yields ~63 deg V here), up to
+       30 fps (10 fps in sim — OpenVINS uses stereo only; lowers GPU load so
+       stereo cameras can hold 15 Hz at RTF≈1).
+       represents a rectified sensor, so NO lens distortion is applied here (that
+       would corrupt the point-cloud geometry).
+
+       Unlike the RGB camera type, the depth_camera sensor IGNORES
+       <camera_info_topic> and always publishes its CameraInfo on the default
+       /camera_info topic, AND reports intrinsics for the wrong resolution. So
+       ros_gz_bridge.sh remaps it to /depth_camera/camera_info_gz, and
+       sim_relay.py rebuilds a correct K (from 640x480 + this HFOV) before
+       republishing /depth_camera/camera_info. (The RGB cameras now use their own
+       info topics, so /camera_info carries only the depth intrinsics.) -->
+  <gazebo reference="depth_camera_link">
+    <sensor name="depth_camera" type="depth_camera">
+      <topic>depth_camera</topic>
+      <ignition_frame_id>depth_camera_link</ignition_frame_id>
+      <update_rate>10</update_rate>
+      <camera>
+        <horizontal_fov>1.3788</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.2</near>
+          <far>2.5</far>
+        </clip>
+      </camera>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+    </sensor>
+  </gazebo>
+
+  <!-- 2x OmniVision OV9281: sim uses 640x400 @ 15 Hz (lighter CPU/GPU load).
+       Full sensor is 1280x800 @ 30 Hz; horizontal_fov = 2.0944 rad (~120 deg). -->
+  <xacro:macro name="camera_gazebo" params="link topic optical_frame">
+    <gazebo reference="${link}">
+      <sensor name="${topic}" type="camera">
+        <topic>${topic}</topic>
+        <ignition_frame_id>${optical_frame}</ignition_frame_id>
+        <update_rate>15</update_rate>
+        <camera>
+          <camera_info_topic>${topic}/camera_info</camera_info_topic>
+          <horizontal_fov>2.0944</horizontal_fov>
+          <image>
+            <width>640</width>
+            <height>400</height>
+            <format>L8</format>
+          </image>
+          <clip>
+            <near>0.05</near>
+            <far>8.0</far>
+          </clip>
+          <distortion>
+            <k1>-0.28</k1>
+            <k2>0.06</k2>
+            <k3>0.0</k3>
+            <p1>-0.0003</p1>
+            <p2>0.0004</p2>
+            <center>0.5 0.5</center>
+          </distortion>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>0.007</stddev>
+          </noise>
+        </camera>
+        <always_on>true</always_on>
+        <visualize>false</visualize>
+      </sensor>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:camera_gazebo link="camera_left_link" topic="camera_left"
+    optical_frame="camera_left_optical_frame"/>
+  <xacro:camera_gazebo link="camera_right_link" topic="camera_right"
+    optical_frame="camera_right_optical_frame"/>
+
+  <!-- ======================== MODEL PLUGINS ======================== -->
+  <gazebo>
+    <!-- 4WD skid-steer differential drive. The two LEFT wheels share one speed
+         command and the two RIGHT wheels share another; the robot turns by the
+         left/right speed difference. It is non-holonomic: cmd_vel uses linear.x
+         (forward/back) and angular.z (yaw) only — linear.y (strafe) is ignored.
+
+         Drive limits from 4x Studica Maverick 12V 61:1 gear motors: ~100 rpm
+         no-load (80 rpm rated) on r=0.0508 m wheels gives a wheel surface speed
+         of ~0.43-0.53 m/s, so linear velocity is capped at 0.5 m/s with a smooth
+         1.5 m/s^2 acceleration limit. Angular velocity is capped at 2.0 rad/s so
+         a pure in-place spin keeps each wheel (omega * track/2 ~= 0.43 m/s)
+         inside the same motor envelope. -->
+    <plugin filename="ignition-gazebo-diff-drive-system"
+            name="ignition::gazebo::systems::DiffDrive">
+      <left_joint>wheel_front_left_joint</left_joint>
+      <left_joint>wheel_rear_left_joint</left_joint>
+      <right_joint>wheel_front_right_joint</right_joint>
+      <right_joint>wheel_rear_right_joint</right_joint>
+      <wheel_separation>${wheel_separation}</wheel_separation>
+      <wheel_radius>${wheel_radius}</wheel_radius>
+      <topic>cmd_vel</topic>
+      <min_linear_velocity>-0.5</min_linear_velocity>
+      <max_linear_velocity>0.5</max_linear_velocity>
+      <min_angular_velocity>-2.0</min_angular_velocity>
+      <max_angular_velocity>2.0</max_angular_velocity>
+      <min_linear_acceleration>-1.5</min_linear_acceleration>
+      <max_linear_acceleration>1.5</max_linear_acceleration>
+      <!-- WHEEL odometry: integrated purely from the (velocity-controlled) wheel
+           joints, exactly like a real robot reading its encoders. On a skid-steer
+           the wheels skid during turns, so this estimate accumulates drift versus
+           the true pose, so that drift is the realistic error sim_relay.py exposes
+           on /odom (after adding encoder noise). This plugin's own TF stays on an
+           unused topic; sim_relay.py owns the odom->base_footprint transform. -->
+      <odom_topic>wheel_odom</odom_topic>
+      <tf_topic>wheel_odom/tf</tf_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
+    </plugin>
+
+    <!-- GROUND TRUTH pose, read straight from the simulator's world state (no
+         wheel slip, no noise). sim_relay.py republishes it on /ground_truth/odom
+         in the global "map" frame so it can be compared against the drifting
+         /odom estimate or a downstream SLAM pose. dimensions=3 keeps the full 3D
+         pose (z/roll/pitch), not just the planar x/y/yaw. -->
+    <plugin filename="ignition-gazebo-odometry-publisher-system"
+            name="ignition::gazebo::systems::OdometryPublisher">
+      <odom_topic>ground_truth</odom_topic>
+      <odom_frame>map</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>3</dimensions>
+    </plugin>
+
+    <plugin filename="ignition-gazebo-joint-state-publisher-system"
+            name="ignition::gazebo::systems::JointStatePublisher">
+      <joint_name>wheel_front_left_joint</joint_name>
+      <joint_name>wheel_front_right_joint</joint_name>
+      <joint_name>wheel_rear_left_joint</joint_name>
+      <joint_name>wheel_rear_right_joint</joint_name>
+      <topic>joint_states</topic>
+    </plugin>
+  </gazebo>
+
+</robot>

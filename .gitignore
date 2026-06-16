@@ -1,0 +1,37 @@
+# ROS 2 / colcon
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Generated simulation artifacts (created in /tmp at runtime, never committed)
+/sdf/
+*.urdf.generated
+
+# Third-party source checkouts live under src/ and are fetched on demand by the
+# setup scripts / .repos manifests (OpenVINS, optionally Nav2 + RTAB-Map).
+# They are never committed into this repository.
+/src/
+
+# SLAM databases, maps, and recorded datasets (runtime outputs)
+*.db
+*.db-journal
+*.bag
+*.mcap
+/bags/
+rtabmap.db
+
+# Editor / OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+
+# Large exchange artifacts that should not live in the repo
+*.zip
+export.log

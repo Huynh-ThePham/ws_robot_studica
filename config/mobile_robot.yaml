@@ -1,0 +1,139 @@
+# mobile_robot — robot and simulation topic configuration
+robot:
+  name: mobile_robot
+  base_frame: base_footprint
+  odom_frame: odom
+
+wheels:
+  radius: 0.0508
+  width: 0.025
+  separation: 0.4301
+  wheelbase: 0.3455
+  joints:
+    front_left: wheel_front_left_joint
+    front_right: wheel_front_right_joint
+    rear_left: wheel_rear_left_joint
+    rear_right: wheel_rear_right_joint
+
+drive:                       # 4x Studica Maverick 12V 61:1 gear motor w/ encoder
+  type: 4wd_skid_steer       # differential / non-holonomic: cmd_vel uses linear.x + angular.z only
+  plugin: ignition::gazebo::systems::DiffDrive
+  motor: maverick_12v_61to1
+  motor_no_load_rpm: 100
+  motor_rated_rpm: 80
+  encoder_cpr: 1464          # output-shaft counts/rev (6 CPR x 61 gear x 4 quadrature)
+  max_linear_velocity: 0.5   # m/s (capped below the ~0.53 m/s no-load wheel speed)
+  max_angular_velocity: 2.0  # rad/s (in-place spin keeps wheels within motor speed)
+  max_acceleration: 1.5      # m/s^2
+
+sensors:
+  imu:                       # Studica NavX2-Micro (ST LSM6DSM + LIS2MDL)
+    link: imu_link
+    topic: /imu
+    rate_hz: 200             # NavX2-Micro max configured rate
+  lidar:                     # Studica 360 Degree LiDAR (MFR 70500)
+    link: lidar_link
+    topic: /scan
+    rate_hz: 10
+    samples: 360
+    fov_deg: 180             # device scans 360 deg; clipped to front +/-90 deg (low mount)
+    range_min: 0.12
+    range_max: 8.0
+  depth_camera:              # Orbbec Gemini E (active-stereo IR)
+    link: depth_camera_link
+    image_topic: /depth_camera
+    points_topic: /depth_camera/points
+    info_topic: /depth_camera/camera_info  # K corrected by sim_relay.py (Ignition reports wrong res)
+    rate_hz: 10
+    fov_deg: 79              # depth horizontal FOV (~62 deg vertical at 640x480)
+    range_min: 0.2
+    range_max: 2.5
+  camera_left:               # OmniVision OV9281 mono global shutter
+    link: camera_left_optical_frame
+    rect_topic: /camera_left              # ideal pinhole frame from Gazebo (reference)
+    image_topic: /camera_left/image_raw   # distorted frame, matches CameraInfo.D (use this)
+    info_topic: /camera_left/camera_info
+    rate_hz: 15
+    width: 640
+    height: 400
+    encoding: mono8
+    fov_deg: 120            # wide-angle lens (horizontal)
+    # Brown-Conrady: D is reported in CameraInfo; the image is warped by
+    # scripts/camera_distort.py because ogre2 cannot render <distortion>.
+    distortion_model: plumb_bob
+    distortion_coeffs: [-0.28, 0.06, -0.0003, 0.0004, 0.0]  # [k1,k2,p1,p2,k3], representative (not calibrated)
+  camera_right:              # OmniVision OV9281 mono global shutter
+    link: camera_right_optical_frame
+    rect_topic: /camera_right
+    image_topic: /camera_right/image_raw
+    info_topic: /camera_right/camera_info
+    rate_hz: 15
+    width: 640
+    height: 400
+    encoding: mono8
+    fov_deg: 120            # wide-angle lens (horizontal)
+    distortion_model: plumb_bob
+    distortion_coeffs: [-0.28, 0.06, -0.0003, 0.0004, 0.0]
+
+# OpenVINS VIO (stereo + IMU odometry). Launch order: stereo bridge -> OpenVINS ->
+# init motion -> depth bridge + RViz. See scripts/display_ros2.sh and setup_openvins.sh.
+openvins:
+  config_dir: config/openvins/studica_sim
+  namespace: /ov_msckf
+  camera_topics: [/camera_left, /camera_right]   # ideal pinhole (not /image_raw)
+  imu_topic: /imu
+  output_topic: /ov_msckf/odomimu
+  init_motion: scripts/openvins_init_motion.py  # rotate then forward on launch
+
+# robot_localization EKF: fuse encoder wheel odom + IMU (parallel to OpenVINS VIO).
+robot_localization:
+  enabled: true
+  config: config/robot_localization/ekf_wheel_imu.yaml
+  output_topic: /wheel_imu_odom
+  inputs:
+    wheel_odom: /wheel_odom
+    imu: /imu
+  publish_tf: false   # OpenVINS vio_odom_relay owns odom -> base_footprint
+
+# /odom is the OpenVINS stereo+IMU VIO estimate (see config/openvins/studica_sim/).
+# Wheel encoders are still available on /wheel_odom for comparison.
+odometry:
+  source: openvins_vio              # stereo OV9281 + NavX2 IMU
+  vio_topic: /ov_msckf/odomimu      # raw OpenVINS output (global -> imu)
+  odom_topic: /odom                 # relayed to base_footprint by vio_odom_relay.py
+  wheel_odom_topic: /wheel_odom     # realistic encoder estimate (drifts, comparison only)
+  wheel_imu_odom_topic: /wheel_imu_odom  # robot_localization EKF fuse wheel + IMU
+  ground_truth_topic: /ground_truth/odom
+  noise:                     # sim_relay.py wheel-encoder noise (override at launch)
+    noise_trans: 0.02        # stddev per metre driven
+    noise_rot: 0.02          # stddev (rad) per rad turned
+    noise_drift: 0.01        # heading drift (rad) per metre
+    vel_noise_lin: 0.01      # m/s stddev on reported vx
+    vel_noise_ang: 0.02      # rad/s stddev on reported wz
+
+simulation:
+  cmd_vel_topic: /cmd_vel
+  odom_topic: /odom                       # OpenVINS VIO (stereo + IMU)
+  wheel_odom_topic: /wheel_odom           # encoder odometry (drifts, for comparison)
+  odom_gz_topic: /odom_gz                 # raw DiffDrive wheel odom from the bridge
+  ground_truth_topic: /ground_truth/odom  # true world pose (GT vs SLAM/odom eval)
+  joint_states_topic: /joint_states
+  clock_topic: /clock
+
+bridge:
+  gz_topics:
+    - /clock
+    - /cmd_vel
+    - /wheel_odom              # -> /odom_gz -> /odom
+    - /ground_truth            # -> /ground_truth_gz -> /ground_truth/odom
+    - /scan
+    - /imu
+    - /joint_states
+    - /camera_left/camera_info
+    - /camera_right/camera_info
+    - /depth_camera/camera_info
+    - /depth_camera/points
+  image_topics:
+    - /camera_left
+    - /camera_right
+    - /depth_camera
